@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "spring-ai-mcp-server": {
+      "command": "/usr/bin/java",
+      "args": ["-jar",
+        "/Users/rkamired/Downloads/springAI/build/libs/springAI-0.0.1-SNAPSHOT.jar"
+      ]
+    }
+  }
+}
