@@ -6,8 +6,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.memory.ChatMemory;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.core.io.Resource;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -22,9 +20,6 @@ public class ChatController {
 
     private static final Logger logger = LoggerFactory.getLogger(ChatController.class);
     private final ChatClient chatClient;
-
-    @Value("classpath:systemMessageTemplate.st")
-    private Resource resource;
 
     public ChatController(ChatClient chatClient) {
         this.chatClient = chatClient;
@@ -50,22 +45,7 @@ public class ChatController {
 
     @PostMapping("/raise-issue")
     public ResponseEntity<ChatResponse> raiseIssue(@Valid @RequestBody ChatRequest request) {
-        try {
-            logger.debug("Processing issue request from user: {}", request.getUsername());
-            
-            String prompt = String.format("Raise an issue for user: %s with issue: %s", 
-                    request.getUsername(), request.getMessage());
-            
-            String response = chatClient.prompt(prompt)
-                    .advisors(advisorSpec -> advisorSpec.param(ChatMemory.CONVERSATION_ID, request.getUsername()))
-                    .call()
-                    .content();
-            
-            logger.debug("Issue request processed successfully for user: {}", request.getUsername());
-            return ResponseEntity.status(HttpStatus.CREATED).body(new ChatResponse(response));
-        } catch (Exception e) {
-            logger.error("Error processing issue request for user: {}", request.getUsername(), e);
-            throw new RuntimeException("Failed to process issue request", e);
-        }
+        throw new org.springframework.web.server.ResponseStatusException(HttpStatus.GONE,
+                "The video MCP service does not provide issue tracking.");
     }
 }
