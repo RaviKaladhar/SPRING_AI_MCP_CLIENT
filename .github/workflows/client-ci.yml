@@ -3,13 +3,8 @@ name: CLIENT - Build & Test
 on:
   push:
     branches: [ main, develop ]
-    paths:
-      - 'SPRING_AI_MCP_CLIENT/**'
-      - '.github/workflows/client-ci.yml'
   pull_request:
     branches: [ main, develop ]
-    paths:
-      - 'SPRING_AI_MCP_CLIENT/**'
   workflow_dispatch:
 
 jobs:
@@ -34,29 +29,25 @@ jobs:
         cache: gradle
 
     - name: Grant execute permission to Gradle wrapper
-      run: chmod +x SPRING_AI_MCP_CLIENT/gradlew
+      run: chmod +x gradlew
       working-directory: .
 
     - name: Build with Gradle
       run: ./gradlew build
-      working-directory: SPRING_AI_MCP_CLIENT
 
     - name: Run tests
       run: ./gradlew test
-      working-directory: SPRING_AI_MCP_CLIENT
 
     - name: Generate coverage report
       run: ./gradlew jacocoTestReport
-      working-directory: SPRING_AI_MCP_CLIENT
 
     - name: Verify coverage thresholds
       run: ./gradlew jacocoTestCoverageVerification
-      working-directory: SPRING_AI_MCP_CLIENT
 
     - name: Upload coverage to Codecov
       uses: codecov/codecov-action@v3
       with:
-        files: SPRING_AI_MCP_CLIENT/build/reports/jacoco/test/jacocoTestReport.xml
+        files: build/reports/jacoco/test/jacocoTestReport.xml
         flags: CLIENT
         name: CLIENT-Coverage
         fail_ci_if_error: false
@@ -66,7 +57,7 @@ jobs:
       if: always()
       run: |
         echo "Coverage Report Generated"
-        ls -la SPRING_AI_MCP_CLIENT/build/reports/jacoco/test/
+        ls -la build/reports/jacoco/test/
 
     - name: Comment PR with coverage
       if: github.event_name == 'pull_request' && always()
@@ -74,9 +65,9 @@ jobs:
       with:
         script: |
           const fs = require('fs');
-          const path = 'SPRING_AI_MCP_CLIENT/build/reports/jacoco/test/index.html';
+          const path = 'build/reports/jacoco/test/html/index.html';
           if (fs.existsSync(path)) {
-            github.rest.issues.createComment({
+            await github.rest.issues.createComment({
               issue_number: context.issue.number,
               owner: context.repo.owner,
               repo: context.repo.repo,
@@ -96,18 +87,10 @@ jobs:
       with:
         java-version: '21'
         distribution: 'temurin'
-        cache: gradle
+        cache: maven
 
-    - name: Check code style with Gradle
-      run: |
-        cd SPRING_AI_MCP_CLIENT
-        ./gradlew checkstyleMain --continue || true
-
-    - name: Scan dependencies for vulnerabilities
-      run: |
-        cd SPRING_AI_MCP_CLIENT
-        # Using gradle dependency check plugin (optional, requires setup)
-        echo "Dependency scanning would go here"
+    - name: Compile the Maven build
+      run: mvn --batch-mode clean compile
 
   notify-results:
     runs-on: ubuntu-latest
