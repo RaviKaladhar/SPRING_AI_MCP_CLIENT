@@ -161,7 +161,7 @@ class EndpointEvaluatorsTest {
         @Test
         @DisplayName("Should reject response without issue keywords")
         void testResponseWithoutIssueKeywords() {
-            String response = "Some random information without any issue context";
+            String response = "The sky is clear and the afternoon is warm.";
             assertFalse(evaluator.validateResponseFormat(response), "Should reject non-issue format");
         }
     }
