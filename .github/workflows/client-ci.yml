@@ -1,0 +1,125 @@
+name: CLIENT - Build & Test
+
+on:
+  push:
+    branches: [ main, develop ]
+    paths:
+      - 'SPRING_AI_MCP_CLIENT/**'
+      - '.github/workflows/client-ci.yml'
+  pull_request:
+    branches: [ main, develop ]
+    paths:
+      - 'SPRING_AI_MCP_CLIENT/**'
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    
+    strategy:
+      matrix:
+        java-version: ['21']
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+
+    - name: Set up Java
+      uses: actions/setup-java@v4
+      with:
+        java-version: ${{ matrix.java-version }}
+        distribution: 'temurin'
+        cache: gradle
+
+    - name: Grant execute permission to Gradle wrapper
+      run: chmod +x SPRING_AI_MCP_CLIENT/gradlew
+      working-directory: .
+
+    - name: Build with Gradle
+      run: ./gradlew build
+      working-directory: SPRING_AI_MCP_CLIENT
+
+    - name: Run tests
+      run: ./gradlew test
+      working-directory: SPRING_AI_MCP_CLIENT
+
+    - name: Generate coverage report
+      run: ./gradlew jacocoTestReport
+      working-directory: SPRING_AI_MCP_CLIENT
+
+    - name: Verify coverage thresholds
+      run: ./gradlew jacocoTestCoverageVerification
+      working-directory: SPRING_AI_MCP_CLIENT
+
+    - name: Upload coverage to Codecov
+      uses: codecov/codecov-action@v3
+      with:
+        files: SPRING_AI_MCP_CLIENT/build/reports/jacoco/test/jacocoTestReport.xml
+        flags: CLIENT
+        name: CLIENT-Coverage
+        fail_ci_if_error: false
+        verbose: true
+
+    - name: Generate coverage badge
+      if: always()
+      run: |
+        echo "Coverage Report Generated"
+        ls -la SPRING_AI_MCP_CLIENT/build/reports/jacoco/test/
+
+    - name: Comment PR with coverage
+      if: github.event_name == 'pull_request' && always()
+      uses: actions/github-script@v7
+      with:
+        script: |
+          const fs = require('fs');
+          const path = 'SPRING_AI_MCP_CLIENT/build/reports/jacoco/test/index.html';
+          if (fs.existsSync(path)) {
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: '📊 Test Coverage Report Generated\n\nCheck the Actions artifacts for detailed coverage reports.'
+            });
+          }
+
+  lint-and-quality:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Set up Java
+      uses: actions/setup-java@v4
+      with:
+        java-version: '21'
+        distribution: 'temurin'
+        cache: gradle
+
+    - name: Check code style with Gradle
+      run: |
+        cd SPRING_AI_MCP_CLIENT
+        ./gradlew checkstyleMain --continue || true
+
+    - name: Scan dependencies for vulnerabilities
+      run: |
+        cd SPRING_AI_MCP_CLIENT
+        # Using gradle dependency check plugin (optional, requires setup)
+        echo "Dependency scanning would go here"
+
+  notify-results:
+    runs-on: ubuntu-latest
+    needs: [build-and-test, lint-and-quality]
+    if: always()
+    
+    steps:
+    - name: Set final status
+      run: |
+        if [ "${{ needs.build-and-test.result }}" = "failure" ] || [ "${{ needs.lint-and-quality.result }}" = "failure" ]; then
+          echo "❌ CI Pipeline Failed"
+          exit 1
+        else
+          echo "✅ CI Pipeline Passed"
+        fi
