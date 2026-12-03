@@ -1,0 +1,40 @@
+spring:
+  application:
+    name: spring-ai-mcp-client
+  ai:
+    ollama:
+      base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
+      chat:
+        model: ${OLLAMA_CHAT_MODEL:gemma4}
+    mcp:
+      client:
+        request-timeout: 180s
+        streamable-http:
+          connections:
+            spring-ai-mcp-server:
+              url: ${MCP_SERVER_URL:http://localhost:8080}
+              endpoint: ${MCP_SERVER_ENDPOINT:/mcp}
+
+server:
+  port: ${SERVER_PORT:8090}
+
+# Actuator Configuration
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,metrics,info,env
+  endpoint:
+    health:
+      show-details: always
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+
+logging:
+  level:
+    root: ${LOG_LEVEL:INFO}
+    com.project.springAIClient: ${APP_LOG_LEVEL:DEBUG}
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} - %msg%n"

@@ -1,21 +1,28 @@
 package com.project.springAIClient.controller;
 
+import com.project.springAIClient.dto.ChatRequest;
+import com.project.springAIClient.dto.ChatResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
-import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import jakarta.validation.Valid;
 
 @RestController
-@RequestMapping("/api")
+@RequestMapping("/api/v1")
 public class ChatController {
 
+    private static final Logger logger = LoggerFactory.getLogger(ChatController.class);
     private final ChatClient chatClient;
 
-    // Not using now, as started consuming mcp server
     @Value("classpath:systemMessageTemplate.st")
     private Resource resource;
 
@@ -23,17 +30,42 @@ public class ChatController {
         this.chatClient = chatClient;
     }
 
-    @GetMapping("/chat")
-    public String chat(@RequestParam(value = "username") String username, @RequestParam("message") String message) {
-        return chatClient.prompt(message)
-                .advisors(advisorSpec -> advisorSpec.param(ChatMemory.CONVERSATION_ID, username))
-                .call().content();
+    @PostMapping("/chat")
+    public ResponseEntity<ChatResponse> chat(@Valid @RequestBody ChatRequest request) {
+        try {
+            logger.debug("Processing chat request from user: {}", request.getUsername());
+            
+            String response = chatClient.prompt(request.getMessage())
+                    .advisors(advisorSpec -> advisorSpec.param(ChatMemory.CONVERSATION_ID, request.getUsername()))
+                    .call()
+                    .content();
+            
+            logger.debug("Chat request processed successfully for user: {}", request.getUsername());
+            return ResponseEntity.ok(new ChatResponse(response));
+        } catch (Exception e) {
+            logger.error("Error processing chat request for user: {}", request.getUsername(), e);
+            throw new RuntimeException("Failed to process chat request", e);
+        }
     }
 
-    @GetMapping("/raise-issue")
-    public String raiseIssue(@RequestParam("username") String username, @RequestParam("issue") String issue) {
-        return chatClient.prompt("Raise an issue for user: " + username + " with issue: " + issue)
-                .advisors(advisorSpec -> advisorSpec.param(ChatMemory.CONVERSATION_ID, username))
-                .call().content();
+    @PostMapping("/raise-issue")
+    public ResponseEntity<ChatResponse> raiseIssue(@Valid @RequestBody ChatRequest request) {
+        try {
+            logger.debug("Processing issue request from user: {}", request.getUsername());
+            
+            String prompt = String.format("Raise an issue for user: %s with issue: %s", 
+                    request.getUsername(), request.getMessage());
+            
+            String response = chatClient.prompt(prompt)
+                    .advisors(advisorSpec -> advisorSpec.param(ChatMemory.CONVERSATION_ID, request.getUsername()))
+                    .call()
+                    .content();
+            
+            logger.debug("Issue request processed successfully for user: {}", request.getUsername());
+            return ResponseEntity.status(HttpStatus.CREATED).body(new ChatResponse(response));
+        } catch (Exception e) {
+            logger.error("Error processing issue request for user: {}", request.getUsername(), e);
+            throw new RuntimeException("Failed to process issue request", e);
+        }
     }
 }

@@ -1,0 +1,11 @@
+spring:
+  profiles:
+    active: test
+
+server:
+  port: 8091
+
+logging:
+  level:
+    root: WARN
+    com.project.springAIClient: INFO
